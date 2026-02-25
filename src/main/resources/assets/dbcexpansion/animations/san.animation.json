@@ -1,0 +1,131 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"yutian": {
+			"loop": true,
+			"bones": {
+				"sanye": {
+					"scale": 0
+				},
+				"sanye2": {
+					"scale": 0
+				},
+				"sanye3": {
+					"scale": 0
+				},
+				"sanye4": {
+					"scale": 0
+				},
+				"sanye5": {
+					"position": [0, -0.01, 0],
+					"scale": 1.01
+				},
+				"sanye6": {
+					"scale": 1.01
+				},
+				"sanye7": {
+					"scale": 1.01
+				},
+				"sanye8": {
+					"scale": 1.01
+				},
+				"sanding": {
+					"scale": 0
+				}
+			}
+		},
+		"zhengchang": {
+			"loop": true
+		},
+		"guansan": {
+			"animation_length": 1.25,
+			"bones": {
+				"sanye": {
+					"rotation": {
+						"0.0": [0, 0, -50],
+						"0.5": {
+							"pre": [0, 0, 0],
+							"post": [0, 0, 0],
+							"lerp_mode": "catmullrom"
+						}
+					},
+					"scale": {
+						"0.0": [1, 1, 0.2],
+						"0.25": [1, 1, 1]
+					}
+				},
+				"sanye2": {
+					"rotation": {
+						"0.0": [0, -90, -50],
+						"0.25": {
+							"pre": [-32.38366, -29.43367, -32.99595],
+							"post": [-32.38366, -29.43367, -32.99595],
+							"lerp_mode": "catmullrom"
+						},
+						"0.5": {
+							"post": [0, 0, 0],
+							"lerp_mode": "catmullrom"
+						}
+					},
+					"scale": {
+						"0.0": [1, 1, 0.2],
+						"0.25": [1, 1, 1]
+					}
+				},
+				"sanye3": {
+					"rotation": {
+						"0.0": [0, 0, 50],
+						"0.5": {
+							"pre": [0, 0, 0],
+							"post": [0, 0, 0],
+							"lerp_mode": "catmullrom"
+						}
+					},
+					"scale": {
+						"0.0": [1, 1, 0.2],
+						"0.25": [1, 1, 1]
+					}
+				},
+				"sanye4": {
+					"rotation": {
+						"0.0": [0, -90, 50],
+						"0.5": {
+							"pre": [0, 0, 0],
+							"post": [0, 0, 0],
+							"lerp_mode": "catmullrom"
+						}
+					},
+					"scale": {
+						"0.0": [1, 1, 0.2],
+						"0.25": [1, 1, 1]
+					}
+				},
+				"sanye5": {
+					"scale": 0
+				},
+				"sanye6": {
+					"scale": 0
+				},
+				"sanye7": {
+					"scale": 0
+				},
+				"sanye8": {
+					"scale": 0
+				},
+				"sanding": {
+					"rotation": [0, 0, 0],
+					"scale": {
+						"0.0": [0, 0, 0],
+						"0.25": [1, 1, 1]
+					}
+				},
+				"sanding2": {
+					"scale": {
+						"0.0": [0, 0, 0],
+						"0.25": [0, 0, 0]
+					}
+				}
+			}
+		}
+	}
+}
