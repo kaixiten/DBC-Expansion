@@ -1,0 +1,28 @@
+item.brave_sword.name=Brave Sword
+item.Zsword.name=New Z Sword
+item.san.name=The umbrella
+item.ItemDaimaDragonBlock.name=Daima Dragon Block
+item.ItemGTDragonBlock.name=Black Star Dragon Block
+effect.Hopesword=Hopesword
+effect.Weight=Weight
+
+dbc.wish.new.dragon=Porunga
+entity.dbcexpansion.DaimaPorunga.name=Porunga
+entity.dbcexpansion.DaimaPorunga2.name=Porunga
+dbc.gui.selectwish=wishes:
+dbc.wish2.new.dragon=Shenron
+entity.dbcexpansion.GTDragon.name=Shenron
+entity.dbcexpansion.GTDragon2.name=Shenron
+dbc.gui.selectwish2=wishes:
+dbc.wish3.new.dragon=Shenron
+dbc.gui.selectwish3=wishes:
+dbc.wish4.new.dragon=Porunga
+dbc.gui.selectwish4=wishes:
+
+item.hopesword.insufficient_energy=§cInsufficient Ki! Requires 100,000 Ki to activate Hope Sword. Current Ki: %d
+item.hopesword.desc1=§6Hope Sword - Miracle brought by hope
+item.hopesword.desc2=§bRight-click to envelop the sword with Ki for enhancement
+item.sanitem.desc1=§6Test item
+item.Zsword.desc=§bRight-click to activate gravity training
+item.Zsword.indication_Stop = §cDisable Gravity Training
+item.Zsword.indication_Weight = §bActivate the New Z Sword's gravity training, with gravity set to 80% of DEX.
