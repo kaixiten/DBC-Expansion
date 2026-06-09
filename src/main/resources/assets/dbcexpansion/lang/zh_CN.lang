@@ -1,28 +1,58 @@
-item.brave_sword.name=希望之剑
-item.Z_sword.name=新界王神之剑
-item.san.name=伞
-item.ItemDaimaDragonBlock.name=大魔龙珠
-item.ItemGTDragonBlock.name=黑星龙珠
+#BUFF
 effect.Hopesword=希望
 effect.Weight=负重
+effect.DimensionSword=次元之剑
 
+#大魔波伦伽
+item.ItemDaimaDragonBlock.name=大魔龙珠
 dbc.wish.new.dragon=波仑伽
 entity.dbcexpansion.DaimaPorunga.name=波仑伽
 entity.dbcexpansion.DaimaPorunga2.name=波仑伽
 dbc.gui.selectwish=愿望次数:
+
+#黑星神龙
+item.ItemGTDragonBlock.name=黑星龙珠
 dbc.wish2.new.dragon=黑星神龙
 entity.dbcexpansion.GTDragon.name=黑星神龙
 entity.dbcexpansion.GTDragon2.name=黑星神龙
 dbc.gui.selectwish2=愿望次数:
+
+#地球神龙
 dbc.wish3.new.dragon=地球神龙
 dbc.gui.selectwish3=愿望次数:
+
+#那美克星波伦伽
 dbc.wish4.new.dragon=波仑伽
 dbc.gui.selectwish4=愿望次数:
 
+#希望之剑
+item.brave_sword.name=希望之剑
 item.hopesword.insufficient_energy=§c气不足！需要100,000的气才能激活希望之剑。当前气: %d
 item.hopesword.desc1=§6希望之剑-希望带来的奇迹
 item.hopesword.desc2=§b右键用气包裹剑身带来强化
-item.sanitem.desc1=§6测试物品
+
+#新界王神之剑
+item.Z_sword.name=新界王神之剑
 item.Zsword.desc=§b右键开启重力训练
 item.Zsword.indication_Stop=§c关闭重力训练
 item.Zsword.indication_Weight=§b启动新界王神之剑的重力训练，重力是灵巧的80%
+
+#伞
+item.san.name=伞
+item.sanitem.desc1=§6测试物品
+
+#次元之剑
+item.dimension_sword.name=新次元之剑
+item.dimension_sword.desc1=§4—————— §f[§c§l次元之剑§f]§4 ——————
+item.dimension_sword.desc2=§e右键可以激活次元之剑
+item.dimension_sword.desc3=§7气代价: %s §7(惩罚: %s%%)
+item.dimension_sword.desc4=§7体力代价: %s §7(惩罚: %s%%)
+item.dimension_sword.desc5=§7阶段: §e单代价
+item.dimension_sword.desc6=§7阶段: §6双代价
+item.dimension_sword.desc7=§7风险: §a低
+item.dimension_sword.desc8=§7风险: §e中
+item.dimension_sword.desc9=§7风险: §c高
+item.dimension_sword.desc10=§7风险: §4致死
+item.dimension_sword.desc11=§4§l⚠ 状态关闭将立即死亡！
+item.dimension_sword.desc12=§8状态关闭时将按比例扣除气与体力
+

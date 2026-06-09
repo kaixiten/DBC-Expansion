@@ -12,7 +12,6 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
-import net.minecraftforge.common.util.ForgeDirection;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
@@ -86,7 +85,7 @@ public class MixinEntityDragon extends EntityCreature {
                          }
                      }
                     dragon.setDead();
-                    if (Config.enableNEWGUI) {
+                    if (Config.enableNewGui) {
                         par1EntityPlayer.openGui(DBCExpansion.instance, GuiHandler.GUI_SHENRON,
                             par1EntityPlayer.worldObj,
                             (int)Dragon2.posX,
@@ -109,7 +108,7 @@ public class MixinEntityDragon extends EntityCreature {
         // 客户端处理
         else {
              // 客户端仅处理GUI，不涉及实体逻辑
-            if (Config.enableNEWGUI) {
+            if (Config.enableNewGui) {
                 NBTTagCompound nbt = par1EntityPlayer.getEntityData();
                 nbt.setInteger("DQWish", 1);
                 par1EntityPlayer.openGui(DBCExpansion.instance, GuiHandler.GUI_SHENRON,

@@ -1,11 +1,13 @@
 package com.DBCExpansion.dbcexpansion.network;
 
+import com.DBCExpansion.dbcexpansion.DBCExpansion;
 import com.DBCExpansion.dbcexpansion.config.UnifiedRewardManager;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -79,7 +81,7 @@ public class ConfigDataPacket implements IMessage {
                 rewards.add(new RewardData(displayName, rewardType, rewardValue, rewardCommands, maxUses, usesPerWish));
             }
         } catch (Exception e) {
-            com.DBCExpansion.dbcexpansion.DBCExpansion.LOG.error("从字节读取配置数据包失败", e);
+            DBCExpansion.LOG.error("从字节读取配置数据包失败", e);
         }
     }
 
@@ -110,7 +112,7 @@ public class ConfigDataPacket implements IMessage {
                 buf.writeInt(reward.usesPerWish);
             }
         } catch (Exception e) {
-            com.DBCExpansion.dbcexpansion.DBCExpansion.LOG.error("写入字节配置数据包失败", e);
+            DBCExpansion.LOG.error("写入字节配置数据包失败", e);
         }
     }
 
@@ -122,20 +124,20 @@ public class ConfigDataPacket implements IMessage {
             }
             byte[] bytes = new byte[length];
             buf.readBytes(bytes);
-            return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+            return new String(bytes, StandardCharsets.UTF_8);
         } catch (Exception e) {
-            com.DBCExpansion.dbcexpansion.DBCExpansion.LOG.error("读取字符串失败", e);
+            DBCExpansion.LOG.error("读取字符串失败", e);
             return "";
         }
     }
 
     private void writeString(ByteBuf buf, String str) {
         try {
-            byte[] bytes = str.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            byte[] bytes = str.getBytes(StandardCharsets.UTF_8);
             buf.writeInt(bytes.length);
             buf.writeBytes(bytes);
         } catch (Exception e) {
-            com.DBCExpansion.dbcexpansion.DBCExpansion.LOG.error("写入字符串失败", e);
+            DBCExpansion.LOG.error("写入字符串失败", e);
         }
     }
 
@@ -147,10 +149,18 @@ public class ConfigDataPacket implements IMessage {
                 UnifiedRewardManager.DragonType dragonType = UnifiedRewardManager.getDragonTypeByIndex(message.dragonTypeIndex);
                 UnifiedRewardManager manager = UnifiedRewardManager.getInstance(dragonType);
                 manager.setClientConfig(message.rewards);
-                com.DBCExpansion.dbcexpansion.DBCExpansion.LOG.info("成功处理配置数据包，神龙类型: {}, 奖励数量: {}",
+                DBCExpansion.LOG.info("成功处理配置数据包，神龙类型: {}, 奖励数量: {}",
                     dragonType.getName(), message.rewards.size());
+
+                // 如果奖励 GUI 当前已打开，通知其刷新显示
+                net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
+                if (mc != null && mc.currentScreen instanceof com.DBCExpansion.dbcexpansion.gui.UnifiedGuiReward) {
+                    com.DBCExpansion.dbcexpansion.gui.UnifiedGuiReward gui =
+                        (com.DBCExpansion.dbcexpansion.gui.UnifiedGuiReward) mc.currentScreen;
+                    gui.onServerConfigLoaded();
+                }
             } catch (Exception e) {
-                com.DBCExpansion.dbcexpansion.DBCExpansion.LOG.error("处理配置数据包失败", e);
+                DBCExpansion.LOG.error("处理配置数据包失败", e);
             }
             return null;
         }

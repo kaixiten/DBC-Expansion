@@ -20,18 +20,24 @@ import java.util.concurrent.ConcurrentHashMap;
 public class Weight extends EXAddonEffect {
     private static final int GRAVITY_DURATION = 3;
     private static final int UPDATE_INTERVAL = 20;
+    private static final float MIN_GRAVITY_MULTIPLIER = 1.0f;
+    private static final float STAMINA_THRESHOLD_FACTOR = 3.5f;
+    private static final float ATTRIBUTE_BASELINE = 60.0f;
+    private static final float LEVEL_DIVISOR = 5.0f;
+    private static final int MAX_TP_CAP = 2000000000;
+    private static final long PENALTY_DURATION_MS = 1000L;
 
     private static final Map<UUID, PlayerGravityData> playerDataMap = new ConcurrentHashMap<>();
 
     private static class PlayerGravityData {
         int attackCount = 0;
         boolean isActive = false;
-        float gravityMultiplier = 1.0f;
+        float gravityMultiplier = MIN_GRAVITY_MULTIPLIER;
         int lastDexValue = 0;
         long penaltyEndTime = 0;
     }
 
-    public Weight(){
+    public Weight() {
         name = "Weight";
         langName = "effect.Weight";
         id = DBCExpansioneffect.Weight;
@@ -49,30 +55,24 @@ public class Weight extends EXAddonEffect {
     }
 
     public void calculateGravityFromDex(EntityPlayer player) {
-        int dexValue = JRMCoreH.getInt(player, "jrmcDexI");
+        DBCData dbcData = DBCData.get(player);
+        int dexValue = dbcData.DEX;
         PlayerGravityData data = getPlayerData(player);
         data.lastDexValue = dexValue;
 
-        float gravityFromDex = dexValue * Config.GRAVITY_CALCULATION_RATIO;
-        data.gravityMultiplier = (int) gravityFromDex;
-
-        if (data.gravityMultiplier < 1.0f) {
-            data.gravityMultiplier = 1.0f;
-        }
+        float calculatedGravity = dexValue * Config.gravityCalculationRatio;
+        data.gravityMultiplier = Math.max(MIN_GRAVITY_MULTIPLIER, (int) calculatedGravity);
     }
 
     public boolean isActive(EntityPlayer player) {
         PlayerGravityData data = getPlayerData(player);
-        if (isInPenaltyState(player)) {
-            return false;
-        }
-        return data.isActive;
+        return !isInPenaltyState(player) && data.isActive;
     }
 
     @Override
     public void onAdded(EntityPlayer player, PlayerEffect playerEffect) {
-        PlayerDBCInfo c = PlayerDataUtil.getDBCInfo(player);
-        c.updateClient();
+        PlayerDBCInfo dbcInfo = PlayerDataUtil.getDBCInfo(player);
+        dbcInfo.updateClient();
 
         PlayerGravityData data = getPlayerData(player);
         if (isInPenaltyState(player)) {
@@ -89,10 +89,9 @@ public class Weight extends EXAddonEffect {
     @Override
     public void onTick(EntityPlayer player, PlayerEffect playerEffect) {
         ZSworditem.checkAndRemoveEffect(player);
-        DBCData dbcData = DBCData.get(player);
-
         PlayerGravityData data = getPlayerData(player);
 
+        // 处理惩罚状态
         if (isInPenaltyState(player)) {
             if (System.currentTimeMillis() >= data.penaltyEndTime) {
                 data.penaltyEndTime = 0;
@@ -141,7 +140,7 @@ public class Weight extends EXAddonEffect {
     }
 
     private void removeGravityEffect(EntityPlayer player) {
-        JRMCoreH.setFloat(1.0f, player, "jrmcGravForce");
+        JRMCoreH.setFloat(MIN_GRAVITY_MULTIPLIER, player, "jrmcGravForce");
         int currentEpoch = getCurrentEpoch() - 1;
         JRMCoreH.setInt(currentEpoch, player, "jrmcGravZoneLast");
     }
@@ -149,7 +148,6 @@ public class Weight extends EXAddonEffect {
     private void updateGravityTimestamp(EntityPlayer player) {
         PlayerGravityData data = getPlayerData(player);
         if (!data.isActive) return;
-
         int currentEpoch = getCurrentEpoch() + GRAVITY_DURATION;
         JRMCoreH.setInt(currentEpoch, player, "jrmcGravZoneLast");
     }
@@ -157,11 +155,9 @@ public class Weight extends EXAddonEffect {
     private boolean isGravityActive(EntityPlayer player) {
         PlayerGravityData data = getPlayerData(player);
         if (!data.isActive) return false;
-
         float currentGravity = JRMCoreH.getFloat(player, "jrmcGravForce");
         int lastGravTime = JRMCoreH.getInt(player, "jrmcGravZoneLast");
         int currentTime = getCurrentEpoch();
-
         return currentGravity == data.gravityMultiplier && lastGravTime > currentTime;
     }
 
@@ -169,19 +165,19 @@ public class Weight extends EXAddonEffect {
         float currentGravity = JRMCoreH.getFloat(player, "jrmcGravForce");
         int lastGravTime = JRMCoreH.getInt(player, "jrmcGravZoneLast");
         int currentTime = getCurrentEpoch();
-
-        return currentGravity != 1.0f && lastGravTime > currentTime;
+        return currentGravity != MIN_GRAVITY_MULTIPLIER && lastGravTime > currentTime;
     }
 
     private void updateGravityIfDexChanged(EntityPlayer player) {
         PlayerGravityData data = getPlayerData(player);
         if (!data.isActive) return;
 
-        int currentDex = JRMCoreH.getInt(player, "jrmcDexI");
+        DBCData dbcData = DBCData.get(player);
+        int currentDex = dbcData.DEX;
 
         if (currentDex != data.lastDexValue) {
-            float expectedGravity = (int)(currentDex * 0.8f);
-            expectedGravity = Math.max(1.0f, expectedGravity);
+            float expectedGravity = Math.max(MIN_GRAVITY_MULTIPLIER,
+                    (int) (currentDex * Config.gravityCalculationRatio));
 
             if (expectedGravity != data.gravityMultiplier) {
                 data.gravityMultiplier = expectedGravity;
@@ -192,69 +188,92 @@ public class Weight extends EXAddonEffect {
     }
 
     private int getCurrentEpoch() {
-        return (int)(System.currentTimeMillis() / 1000L);
+        return (int) (System.currentTimeMillis() / 1000L);
     }
 
     public void incrementAttackCount(EntityPlayer player) {
         PlayerGravityData data = getPlayerData(player);
-        if (!data.isActive) {
-            return;
-        }
+        if (!data.isActive) return;
 
-        if (Config.ENABLE_EXTRA_STAMINA_COST) {
-            int currentStamina = JRMCoreH.getInt(player, "jrmcStamina");
-            int constitution = JRMCoreH.getInt(player, "jrmcCnsI");
-            float minStaminaThreshold = constitution * 3.5f * 0.01f;
-
-            if (currentStamina <= minStaminaThreshold) {
-                if (Config.ENABLE_STAMINA_PENALTY_EFFECT) {
-                    applyStaminaPenalty(player, data);
-                }
-                return;
-            }
-            float staminaConstitutionValue = currentStamina / 3.5f;
-            float constitutionDifference = staminaConstitutionValue - constitution;
-            float adjustedCostPercentage;
-
-            if (constitutionDifference > 50) {
-                adjustedCostPercentage = Config.EXTRA_STAMINA_COST_PERCENTAGE * 2.0f;
-            } else if (constitutionDifference < -50) {
-                adjustedCostPercentage = Config.EXTRA_STAMINA_COST_PERCENTAGE * 0.5f;
-            } else {
-                adjustedCostPercentage = Config.EXTRA_STAMINA_COST_PERCENTAGE;
-            }
-
-            int staminaCost = Math.max(1, (int)(currentStamina * adjustedCostPercentage));
-            int actualCost = Math.min(currentStamina, staminaCost);
-            int newStamina = currentStamina - actualCost;
-            JRMCoreH.setInt(newStamina, player, "jrmcStamina");
-        }
-
-        if (Config.ENABLE_EXTRA_ENERGY_COST) {
-            int currentEnergy = JRMCoreH.getInt(player, "jrmcEnrgy");
-            if (currentEnergy > 0) {
-                int energyCost = Math.max(1, (int)(currentEnergy * Config.EXTRA_ENERGY_COST_PERCENTAGE));
-                int actualEnergyCost = Math.min(currentEnergy, energyCost);
-                int newEnergy = currentEnergy - actualEnergyCost;
-                JRMCoreH.setInt(newEnergy, player, "jrmcEnrgy");
-            }
-        }
+        handleStaminaConsumption(player, data);
+        handleEnergyConsumption(player);
 
         data.attackCount++;
-        if (data.attackCount >= Config.REQUIRED_ATTACKS) {
+        if (data.attackCount >= Config.requiredAttacks) {
             giveReward(player);
             data.attackCount = 0;
         }
     }
 
+    private void handleStaminaConsumption(EntityPlayer player, PlayerGravityData data) {
+        if (!Config.enableExtraStaminaCost) return;
+
+        DBCData dbcData = DBCData.get(player);
+        int currentStamina = dbcData.Stamina;
+        int constitution = dbcData.CON;
+        float minStaminaThreshold = constitution * STAMINA_THRESHOLD_FACTOR * 0.01f;
+
+        if (currentStamina <= minStaminaThreshold) {
+            if (Config.enableStaminaPenaltyEffect) {
+                applyStaminaPenalty(player, data);
+            }
+            return;
+        }
+
+        // 计算体力消耗
+        float staminaConstitutionValue = currentStamina / STAMINA_THRESHOLD_FACTOR;
+        float constitutionDifference = staminaConstitutionValue - constitution;
+        float adjustedCostPercentage = calculateAdjustedCostPercentage(constitutionDifference);
+
+        int staminaCost = Math.max(1, (int) (currentStamina * adjustedCostPercentage));
+        int actualCost = Math.min(currentStamina, staminaCost);
+
+        dbcData.Stamina = currentStamina - actualCost;
+        if (!player.worldObj.isRemote) {
+            dbcData.saveNBTData(true);
+        }
+    }
+
+    private float calculateAdjustedCostPercentage(float constitutionDifference) {
+        if (constitutionDifference > 50) {
+            return Config.extraStaminaCostPercentage * 2.0f;
+        } else if (constitutionDifference < -50) {
+            return Config.extraStaminaCostPercentage * 0.5f;
+        } else {
+            return Config.extraStaminaCostPercentage;
+        }
+    }
+
+    private void handleEnergyConsumption(EntityPlayer player) {
+        if (!Config.enableExtraEnergyCost) return;
+
+        DBCData dbcData = DBCData.get(player);
+        int currentEnergy = dbcData.Ki;
+        if (currentEnergy <= 0) return;
+
+        int energyCost = Math.max(1, (int) (currentEnergy * Config.extraEnergyCostPercentage));
+        int actualEnergyCost = Math.min(currentEnergy, energyCost);
+
+        dbcData.Ki = currentEnergy - actualEnergyCost;
+        if (!player.worldObj.isRemote) {
+            dbcData.saveNBTData(true);
+        }
+    }
+
     private void applyStaminaPenalty(EntityPlayer player, PlayerGravityData data) {
-        data.penaltyEndTime = System.currentTimeMillis() + 1000;
+        DBCData dbcData = DBCData.get(player);
+        data.penaltyEndTime = System.currentTimeMillis() + PENALTY_DURATION_MS;
         data.isActive = false;
         removeGravityEffect(player);
+
         NBTTagCompound nbt = JRMCoreH.nbt(player, "pres");
-        String StE = nbt.getString("jrmcStatusEff");
-        StE = JRMCoreH.StusEfcts(19, StE, nbt, false);
-        JRMCoreH.StusEfcts(13, StE, nbt, false);
+        String statusEffects = dbcData.StatusEffects;
+        statusEffects = JRMCoreH.StusEfcts(19, statusEffects, nbt, false);
+        statusEffects = JRMCoreH.StusEfcts(13, statusEffects, nbt, false);
+        dbcData.StatusEffects = statusEffects;
+        if (!player.worldObj.isRemote) {
+            dbcData.saveNBTData(true);
+        }
     }
 
     private boolean isInPenaltyState(EntityPlayer player) {
@@ -263,35 +282,32 @@ public class Weight extends EXAddonEffect {
     }
 
     private void giveReward(EntityPlayer player) {
+        DBCData dbcData = DBCData.get(player);
         PlayerGravityData data = getPlayerData(player);
+
+        if (dbcData.Fusion != null && !dbcData.Fusion.isEmpty()) return;
+        if (dbcData.Release < 100) return;
+        if (dbcData.isKO) return;
+
         int playerLevel = calculatePlayerLevel(player);
         int reward = (int) (playerLevel * data.gravityMultiplier * Config.gravityRewardMultiplier);
 
         if (reward > 0) {
-            int currentTp = JRMCoreH.getInt(player, "jrmcTpint");
+            int currentTp = dbcData.TP;
             long potentialTp = (long) currentTp + (long) reward;
-            int newTp;
-
-            if (potentialTp > 2000000000) {
-                newTp = 2000000000;
-            } else {
-                newTp = (int) potentialTp;
+            dbcData.TP = (int) Math.min(potentialTp, MAX_TP_CAP);
+            if (!player.worldObj.isRemote) {
+                dbcData.saveNBTData(true);
             }
-            JRMCoreH.setInt(newTp, player, "jrmcTpint");
         }
     }
 
     private int calculatePlayerLevel(EntityPlayer player) {
-        int str = JRMCoreH.getInt(player, "jrmcStrI");
-        int dex = JRMCoreH.getInt(player, "jrmcDexI");
-        int con = JRMCoreH.getInt(player, "jrmcCnsI");
-        int wil = JRMCoreH.getInt(player, "jrmcWilI");
-        int mnd = JRMCoreH.getInt(player, "jrmcIntI");
-        int spi = JRMCoreH.getInt(player, "jrmcCncI");
+        DBCData dbcData = DBCData.get(player);
+        int totalAttributes = dbcData.STR + dbcData.DEX + dbcData.CON +
+                dbcData.WIL + dbcData.MND + dbcData.SPI;
 
-        int totalAttributes = str + dex + con + wil + mnd + spi;
-        float level = (totalAttributes - 60) / 5.0f;
-
+        float level = (totalAttributes - ATTRIBUTE_BASELINE) / LEVEL_DIVISOR;
         return Math.max(1, (int) Math.ceil(level));
     }
 
@@ -303,8 +319,7 @@ public class Weight extends EXAddonEffect {
     public static void incrementAttackIfHasEffect(EntityPlayer player) {
         if (DBCEffectController.getInstance().hasEffect(player, DBCExpansioneffect.Weight)) {
             AddonEffect effect = DBCEffectController.getInstance().get(DBCExpansioneffect.Weight);
-            if (effect instanceof Weight) {
-                Weight weightEffect = (Weight) effect;
+            if (effect instanceof Weight weightEffect) {
                 weightEffect.incrementAttackCount(player);
             }
         }
@@ -313,6 +328,7 @@ public class Weight extends EXAddonEffect {
     public static float getPlayerGravity(EntityPlayer player) {
         return JRMCoreH.getFloat(player, "jrmcGravForce");
     }
+
     public int getAttackCount(EntityPlayer player) {
         PlayerGravityData data = getPlayerData(player);
         return data.attackCount;

@@ -1,6 +1,9 @@
 package com.DBCExpansion.dbcexpansion.gui;
 
+import com.DBCExpansion.dbcexpansion.DBCExpansion;
 import com.DBCExpansion.dbcexpansion.config.UnifiedRewardManager;
+import com.DBCExpansion.dbcexpansion.network.RewardExecutionPacket;
+import com.DBCExpansion.dbcexpansion.network.RewardExecutionResultPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
@@ -85,19 +88,26 @@ public class UnifiedGuiReward extends GuiScreen {
 
     @Override
     public void initGui() {
+        // 多人模式：异步请求服务端配置（不阻塞），loadGui() 内部使用已有配置
+        // 服务器已在玩家登录时预推送全部龙类型配置，此处请求仅作兜底
         if (!Minecraft.getMinecraft().isSingleplayer()) {
             UnifiedRewardManager.DragonType unifiedDragonType = UnifiedRewardManager.DragonType.values()[dragonType.getManagerIndex()];
             UnifiedRewardManager.requestServerConfig(unifiedDragonType);
-            if (!UnifiedRewardManager.isConfigReady(unifiedDragonType)) {
-                if (this.mc != null) {
-                    this.mc.displayGuiScreen(new GuiLoadingConfig(this.dragonType));
-                } else {
-                }
-                return;
-            }
+            // 注意：不等待配置到达，直接 loadGui() 用已有配置登录时预推送的或本地兜底
         }
 
         loadGui();
+    }
+
+    /**
+     * 由 ConfigDataPacket.Handler 调用（客户端线程），服务端配置到达后刷新 GUI。
+     * 如果 GUI 未打开则不做任何事。
+     */
+    public void onServerConfigLoaded() {
+        if (this.mc == null) return;
+        if (this.mc.currentScreen == this) {
+            loadGui();
+        }
     }
 
     private void loadGui() {
@@ -113,19 +123,12 @@ public class UnifiedGuiReward extends GuiScreen {
 
         NBTTagCompound nbt = this.mc.thePlayer.getEntityData();
         String totalWishNbtKey = dragonType.getNbtKey();
-        resetRewardUses(nbt, totalWishNbtKey);
-        int currentWishes = 0;
-        if (nbt.hasKey(totalWishNbtKey)) {
-            currentWishes = nbt.getInteger(totalWishNbtKey);
-        } else {
-            currentWishes = 1;
-        }
+        // 注意：resetRewardUses 已移除——服务端负责维护奖励使用次数，GUI 只读不写
 
-        this.remainingWishes = currentWishes;
+        this.remainingWishes = nbt.hasKey(totalWishNbtKey) ? nbt.getInteger(totalWishNbtKey) : 1;
         if (this.remainingWishes <= 0) {
             if (this.mc != null && this.mc.thePlayer != null) {
                 this.mc.thePlayer.closeScreen();
-            } else {
             }
             return;
         }
@@ -154,15 +157,6 @@ public class UnifiedGuiReward extends GuiScreen {
         this.scrollOffset = 0;
         updateVisibleButtons();
         configLoaded = true;
-    }
-
-    private void resetRewardUses(NBTTagCompound nbt, String totalWishNbtKey) {
-        if (rewards != null) {
-            for (int i = 0; i < rewards.size(); i++) {
-                String usesKey = totalWishNbtKey + "_uses_" + i;
-                nbt.setInteger(usesKey, 0);
-            }
-        }
     }
 
     private void updateVisibleButtons() {
@@ -209,7 +203,6 @@ public class UnifiedGuiReward extends GuiScreen {
             if (this.remainingWishes <= 0) {
                 if (this.mc != null && this.mc.thePlayer != null) {
                     this.mc.thePlayer.closeScreen();
-                } else {
                 }
                 return;
             }
@@ -221,7 +214,6 @@ public class UnifiedGuiReward extends GuiScreen {
             if (remainingUses <= 0) {
                 if (this.mc != null && this.mc.thePlayer != null) {
                     this.mc.thePlayer.addChatMessage(new net.minecraft.util.ChatComponentText("This wish has reached its usage limit!"));
-                } else {
                 }
                 return;
             }
@@ -229,40 +221,18 @@ public class UnifiedGuiReward extends GuiScreen {
             if (this.remainingWishes < reward.usesPerWish) {
                 if (this.mc != null && this.mc.thePlayer != null) {
                     this.mc.thePlayer.addChatMessage(new net.minecraft.util.ChatComponentText("Not enough wishes for this reward!"));
-                } else {
                 }
                 return;
             }
 
-            handleRewardClick(button.id);
+            // 发送奖励执行请求到服务器，由服务端验证、记录、执行
+            DBCExpansion.network.sendToServer(
+                new RewardExecutionPacket(unifiedDragonType.getManagerIndex(), button.id));
 
+            // 发送后立即关闭 GUI — 等待服务端结果包更新显示
+            // 注意：不再在客户端修改 NBT，所有状态管理由服务端完成
             if (this.mc != null && this.mc.thePlayer != null) {
-                NBTTagCompound nbt = this.mc.thePlayer.getEntityData();
-                String totalWishNbtKey = dragonType.getNbtKey();
-                String usesKey = totalWishNbtKey + "_uses_" + button.id;
-                int currentUses = nbt.getInteger(usesKey);
-                currentUses += reward.usesPerWish;
-                nbt.setInteger(usesKey, currentUses);
-            } else {
-            }
-
-            // 减少数次
-            if (this.mc != null && this.mc.thePlayer != null) {
-                NBTTagCompound nbt = this.mc.thePlayer.getEntityData();
-                int currentWishes = nbt.getInteger(dragonType.getNbtKey());
-                currentWishes = Math.max(0, currentWishes - reward.usesPerWish);
-                nbt.setInteger(dragonType.getNbtKey(), currentWishes);
-                this.remainingWishes = currentWishes;
-            } else {
-            }
-
-            if (this.remainingWishes <= 0) {
-                if (this.mc != null && this.mc.thePlayer != null) {
-                    this.mc.thePlayer.closeScreen();
-                } else {
-                }
-            } else {
-                updateButtonState(button.id);
+                this.mc.thePlayer.closeScreen();
             }
         } else if (button.id == SCROLL_UP_BUTTON_ID) {
             scrollOffset = Math.max(0, scrollOffset - 1);
@@ -270,6 +240,32 @@ public class UnifiedGuiReward extends GuiScreen {
         } else if (button.id == SCROLL_DOWN_BUTTON_ID) {
             scrollOffset = Math.min(Math.max(0, allButtons.size() - maxVisibleButtons), scrollOffset + 1);
             updateVisibleButtons();
+        }
+    }
+
+    /**
+     * 由 RewardExecutionResultPacket.Handler 调用，在客户端线程上执行。
+     * 根据服务端返回的结果更新 GUI 显示。
+     */
+    public void onRewardResult(RewardExecutionResultPacket result) {
+        if (this.mc == null || this.mc.thePlayer == null) return;
+
+        // 同步服务端返回的许愿次数到本地 NBT（用于下次打开 GUI 时读取）
+        NBTTagCompound nbt = this.mc.thePlayer.getEntityData();
+        String totalWishNbtKey = dragonType.getNbtKey();
+        nbt.setInteger(totalWishNbtKey, result.remainingWishes);
+
+        if (result.success) {
+            this.mc.thePlayer.addChatMessage(new net.minecraft.util.ChatComponentText(
+                "§aReward granted successfully! 许愿次数: " + result.remainingWishes));
+        } else {
+            this.mc.thePlayer.addChatMessage(new net.minecraft.util.ChatComponentText(
+                "§cFailed to grant reward!"));
+        }
+
+        // 如果 GUI 仍打开，重新加载以更新按钮状态
+        if (this.mc.currentScreen == this) {
+            loadGui();
         }
     }
 
@@ -293,14 +289,6 @@ public class UnifiedGuiReward extends GuiScreen {
                 visibleButtons.get(i).enabled = button.enabled;
                 break;
             }
-        }
-    }
-
-    private void handleRewardClick(int buttonId) {
-        if (this.mc != null && this.mc.thePlayer != null && buttonId >= 0 && buttonId < rewards.size()) {
-            UnifiedRewardManager.DragonType unifiedDragonType = UnifiedRewardManager.DragonType.values()[dragonType.getManagerIndex()];
-            UnifiedRewardManager.executeReward(this.mc.thePlayer, buttonId, unifiedDragonType);
-        } else {
         }
     }
 

@@ -1,28 +1,61 @@
-item.brave_sword.name=Brave Sword
-item.Zsword.name=New Z Sword
-item.san.name=The umbrella
-item.ItemDaimaDragonBlock.name=Daima Dragon Block
-item.ItemGTDragonBlock.name=Black Star Dragon Block
-effect.Hopesword=Hopesword
+#BUFF
+effect.Hopesword=Hope
 effect.Weight=Weight
+effect.DimensionSword=Dimension Sword
 
+# Daima Porunga
+item.ItemDaimaDragonBlock.name=Daima Dragon Ball
 dbc.wish.new.dragon=Porunga
 entity.dbcexpansion.DaimaPorunga.name=Porunga
 entity.dbcexpansion.DaimaPorunga2.name=Porunga
-dbc.gui.selectwish=wishes:
-dbc.wish2.new.dragon=Shenron
-entity.dbcexpansion.GTDragon.name=Shenron
-entity.dbcexpansion.GTDragon2.name=Shenron
-dbc.gui.selectwish2=wishes:
-dbc.wish3.new.dragon=Shenron
-dbc.gui.selectwish3=wishes:
-dbc.wish4.new.dragon=Porunga
-dbc.gui.selectwish4=wishes:
+dbc.gui.selectwish=Wishes:
 
-item.hopesword.insufficient_energy=§cInsufficient Ki! Requires 100,000 Ki to activate Hope Sword. Current Ki: %d
-item.hopesword.desc1=§6Hope Sword - Miracle brought by hope
-item.hopesword.desc2=§bRight-click to envelop the sword with Ki for enhancement
-item.sanitem.desc1=§6Test item
+# Black Star Dragon
+item.ItemGTDragonBlock.name=Black Star Dragon Ball
+dbc.wish2.new.dragon=Black Star Shenron
+entity.dbcexpansion.GTDragon.name=Black Star Shenron
+entity.dbcexpansion.GTDragon2.name=Black Star Shenron
+dbc.gui.selectwish2=Wishes:
+
+# Earth Shenron
+dbc.wish3.new.dragon=Earth Shenron
+dbc.gui.selectwish3=Wishes:
+
+# Namek Porunga
+dbc.wish4.new.dragon=Porunga
+dbc.gui.selectwish4=Wishes:
+
+# Hope Sword
+item.brave_sword.name=Hope Sword
+item.hopesword.insufficient_energy=§cInsufficient Ki! Requires 100,000 Ki to activate the Hope Sword. Current Ki: %d
+item.hopesword.desc1=§6Hope Sword — A miracle born from hope
+item.hopesword.desc2=§bRight-click to channel Ki into the blade for enhancement
+
+# New Z Sword
+item.Z_sword.name=New Z Sword
 item.Zsword.desc=§bRight-click to activate gravity training
-item.Zsword.indication_Stop = §cDisable Gravity Training
-item.Zsword.indication_Weight = §bActivate the New Z Sword's gravity training, with gravity set to 80% of DEX.
+item.Zsword.indication_Stop=§cDisable Gravity Training
+item.Zsword.indication_Weight=§bActivates gravity training based on 80% of your Dexterity
+
+# Umbrella
+item.san.name=Umbrella
+item.sanitem.desc1=§6Test Item
+
+# Dimension Sword
+item.dimension_sword.name=New Dimension Sword
+item.dimension_sword.desc1=§4—————— §f[§c§lDimension Sword§f]§4 ——————
+item.dimension_sword.desc2=§eRight-click to activate
+
+item.dimension_sword.desc3=§7Ki Cost: %s §7(Penalty: %s%%)
+item.dimension_sword.desc4=§7Body Cost: %s §7(Penalty: %s%%)
+
+item.dimension_sword.desc5=§7Stage: §aSingle Cost
+item.dimension_sword.desc6=§7Stage: §6Dual Cost
+
+item.dimension_sword.desc7=§7Risk: §aLow
+item.dimension_sword.desc8=§7Risk: §eMedium
+item.dimension_sword.desc9=§7Risk: §cHigh
+item.dimension_sword.desc10=§7Risk: §4Fatal
+
+item.dimension_sword.desc11=§4§l⚠ Disabling will result in instant death!
+item.dimension_sword.desc12=§8Disabling will deduct Ki and Body proportionally

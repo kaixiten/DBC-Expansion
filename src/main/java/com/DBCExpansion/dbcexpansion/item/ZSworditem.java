@@ -83,9 +83,6 @@ public class ZSworditem extends ItemSword implements IAnimatable {
 
         // 使用 applyEffect 方法应用效果
         DBCEffectController.getInstance().applyEffect(player, DBCExpansioneffect.Weight);
-
-        // 同步所有同类型剑的状态
-        syncAllSwordsState(player, true);
     }
 
     /**
@@ -97,9 +94,6 @@ public class ZSworditem extends ItemSword implements IAnimatable {
 
         // 移除效果
         DBCEffectController.getInstance().removeEffect(player, DBCExpansioneffect.Weight);
-
-        // 同步所有同类型剑的状态
-        syncAllSwordsState(player, false);
     }
 
     /**
@@ -124,7 +118,6 @@ public class ZSworditem extends ItemSword implements IAnimatable {
             }
         }
     }
-
     /**
      * 重置剑的状态为关闭
      */
@@ -181,9 +174,13 @@ public class ZSworditem extends ItemSword implements IAnimatable {
     public static void checkAndRemoveEffect(EntityPlayer player) {
         ItemStack heldItem = player.getHeldItem();
 
-        // 如果没拿着剑但有效果，就移除效果
-        if (!(heldItem != null && heldItem.getItem() instanceof ZSworditem) &&
-            DBCEffectController.getInstance().hasEffect(player, DBCExpansioneffect.Weight)) {
+        // 只看当前手上这把是否是“激活状态”的 Z 剑
+        boolean holdingActive = (heldItem != null
+            && heldItem.getItem() instanceof ZSworditem
+            && heldItem.hasTagCompound()
+            && heldItem.getTagCompound().getBoolean("Weight_active"));
+
+        if (!holdingActive && DBCEffectController.getInstance().hasEffect(player, DBCExpansioneffect.Weight)) {
             DBCEffectController.getInstance().removeEffect(player, DBCExpansioneffect.Weight);
         }
     }
@@ -191,28 +188,22 @@ public class ZSworditem extends ItemSword implements IAnimatable {
     @Override
     public void onUpdate(ItemStack stack, World world, net.minecraft.entity.Entity entity, int slot, boolean isSelected) {
         if (world.isRemote) return;
+        if (!(entity instanceof EntityPlayer player)) return;
 
-        if (entity instanceof EntityPlayer) {
-            EntityPlayer player = (EntityPlayer) entity;
-
-            // 定期检查状态同步（每5秒）
-            if (player.ticksExisted % 100 == 0) {
-                checkAndSyncSwordState(player);
+        // 【新增】只有当前这把剑被拿在手上时，才同步效果（实现“装备即自动开启”）
+        if (isSelected) {
+            if (!stack.hasTagCompound()) {
+                stack.setTagCompound(new NBTTagCompound());
             }
+            NBTTagCompound tag = stack.getTagCompound();
+            boolean swordActive = tag.getBoolean("Weight_active");
+            boolean hasEffect = DBCEffectController.getInstance().hasEffect(player, DBCExpansioneffect.Weight);
 
-            // 检查是否有重力效果，如果没有就重置剑状态
-            if (!DBCEffectController.getInstance().hasEffect(player, DBCExpansioneffect.Weight)) {
-                if (!stack.hasTagCompound()) {
-                    stack.setTagCompound(new NBTTagCompound());
-                }
-                NBTTagCompound tag = stack.getTagCompound();
-                if (tag.getBoolean("Weight_active")) {
-                    tag.setBoolean("Weight_active", false);
-                    // 触发NBT保存
-                    stack.setItemDamage(stack.getItemDamage() + 1);
-                    if (stack.getItemDamage() >= getMaxDamage()) {
-                        stack.setItemDamage(0);
-                    }
+            if (swordActive != hasEffect) {
+                if (swordActive) {
+                    DBCEffectController.getInstance().applyEffect(player, DBCExpansioneffect.Weight);
+                } else {
+                    DBCEffectController.getInstance().removeEffect(player, DBCExpansioneffect.Weight);
                 }
             }
         }

@@ -325,16 +325,14 @@ public class UnifiedRewardManager {
         if (Minecraft.getMinecraft().theWorld != null &&
             !Minecraft.getMinecraft().isSingleplayer() &&
             clientConfigLoaded) {
-            LOGGER.info("使用服务器配置获取{}奖励", dragonType.getName());
-            return new ArrayList<>(clientRewards);
+            return clientRewards;
         }
 
         // 在单人游戏中或未加载服务器配置时使用本地配置
         if (!initialized) {
             init();
         }
-        LOGGER.info("使用本地配置获取{}奖励", dragonType.getName());
-        return new ArrayList<>(rewards);
+        return rewards;
     }
 
     // 请求服务器配置
@@ -411,12 +409,6 @@ public class UnifiedRewardManager {
                             if (command != null) {
                                 JRMCorePacket packet = new JRMCorePacket(command, JRMCorePacket.TYPE_EXECUTE_COMMAND);
                                 DBCExpansion.network.sendToServer(packet);
-
-                                try {
-                                    Thread.sleep(50);
-                                } catch (InterruptedException e) {
-                                    LOGGER.error("命令执行延迟中断", e);
-                                }
                             }
                         }
                     } else {
@@ -425,12 +417,6 @@ public class UnifiedRewardManager {
                             String command = allCommands.get(i);
                             if (command != null) {
                                 executeCommandRewardDirect(player, command);
-
-                                try {
-                                    Thread.sleep(50);
-                                } catch (InterruptedException e) {
-                                    LOGGER.error("命令执行延迟中断", e);
-                                }
                             }
                         }
                     }
@@ -602,7 +588,7 @@ public class UnifiedRewardManager {
             }
             String key = parts[0];
             byte value = Byte.parseByte(parts[1]);
-            JRMCorePacket packet = new JRMCorePacket(key, value, setValue ? JRMCorePacket.TYPE_SET_FLOAT : JRMCorePacket.TYPE_ADD_FLOAT);
+            JRMCorePacket packet = new JRMCorePacket(key, value, setValue ? JRMCorePacket.TYPE_SET_BYTE : JRMCorePacket.TYPE_ADD_BYTE);
             DBCExpansion.network.sendToServer(packet);
         } catch (Exception e) {
             LOGGER.error("DBC字节奖励失败: {}", e.getMessage(), e);
@@ -645,18 +631,159 @@ public class UnifiedRewardManager {
 
             ConfigDataPacket packet = ConfigDataPacket.fromRewardDataList(rewardDataList, dragonType.getManagerIndex());
             DBCExpansion.network.sendTo(packet, player);
-
-            for (ConfigDataPacket.RewardData reward : rewardDataList) {
-                if (reward != null && reward.rewardCommands != null && reward.rewardCommands.size() > 1) {
-                    LOGGER.info("[服务器] {}多命令奖励: {}, 命令数量: {}",
-                        dragonType.getName(), reward.displayName, reward.rewardCommands.size());
-                }
-            }
-
-            LOGGER.info("[服务器] 已发送{}配置到客户端，奖励数量: {}",
+            LOGGER.debug("[服务器] 已发送{}配置到客户端，奖励数量: {}",
                 dragonType.getName(), rewardDataList.size());
         } catch (Exception e) {
             LOGGER.error("发送配置到客户端失败", e);
+        }
+    }
+
+    /**
+     * 获取指定索引的奖励配置（线程安全）
+     */
+    public RewardConfig getReward(int rewardIndex) {
+        if (rewards == null || rewardIndex < 0 || rewardIndex >= rewards.size()) {
+            return null;
+        }
+        return rewards.get(rewardIndex);
+    }
+
+    /**
+     * 服务器端直接执行奖励（不经过网络包，由 RewardExecutionPacket.Handler 调用）。
+     * 此方法假定调用前已完成许愿次数和奖励使用上限的验证。
+     */
+    public void executeRewardServer(EntityPlayerMP player, int rewardIndex) {
+        if (player == null) return;
+        if (rewards == null || rewardIndex < 0 || rewardIndex >= rewards.size()) {
+            LOGGER.warn("[服务器] 无效奖励索引: {}", rewardIndex);
+            return;
+        }
+
+        RewardConfig reward = rewards.get(rewardIndex);
+        if (reward == null) {
+            LOGGER.warn("[服务器] 奖励配置为空，索引: {}", rewardIndex);
+            return;
+        }
+
+        try {
+            switch (reward.rewardType) {
+                case "ITEM":
+                    giveItemRewardDirect(player, reward.rewardValue);
+                    break;
+
+                case "COMMAND": {
+                    List<String> allCommands = reward.getAllCommands();
+                    for (int i = 0; i < allCommands.size(); i++) {
+                        String command = allCommands.get(i);
+                        if (command != null) {
+                            executeCommandRewardDirect(player, command);
+                        }
+                    }
+                    break;
+                }
+
+                case "DBC_SET_INT":
+                    serverSetDBCInt(player, reward.rewardValue, true);
+                    break;
+                case "DBC_ADD_INT":
+                    serverSetDBCInt(player, reward.rewardValue, false);
+                    break;
+                case "DBC_SET_FLOAT":
+                    serverSetDBCFloat(player, reward.rewardValue, true);
+                    break;
+                case "DBC_ADD_FLOAT":
+                    serverSetDBCFloat(player, reward.rewardValue, false);
+                    break;
+                case "DBC_SET_BYTE":
+                    serverSetDBCByte(player, reward.rewardValue, true);
+                    break;
+                case "DBC_ADD_BYTE":
+                    serverSetDBCByte(player, reward.rewardValue, false);
+                    break;
+                case "DBC_RECOVERY":
+                    serverDoFullRecovery(player);
+                    break;
+
+                default:
+                    LOGGER.warn("[服务器] 未知奖励类型: {}", reward.rewardType);
+                    break;
+            }
+
+            player.playSound("random.orb", 1.0F, 1.0F);
+        } catch (Exception e) {
+            LOGGER.error("[服务器] 执行奖励失败: {}", e.getMessage(), e);
+            throw e; // 让调用方捕获以回滚状态
+        }
+    }
+
+    private void serverSetDBCInt(EntityPlayerMP player, String rewardValue, boolean setValue) {
+        try {
+            if (rewardValue == null || rewardValue.isEmpty()) return;
+            String[] parts = rewardValue.split(",");
+            if (parts.length < 2) return;
+            String key = parts[0];
+            int value = Integer.parseInt(parts[1]);
+            if (setValue) {
+                JinRyuu.JRMCore.JRMCoreH.setInt(value, player, key);
+            } else {
+                int current = JinRyuu.JRMCore.JRMCoreH.getInt(player, key);
+                JinRyuu.JRMCore.JRMCoreH.setInt(current + value, player, key);
+            }
+        } catch (Exception e) {
+            LOGGER.error("[服务器] DBC整数操作失败: {}", e.getMessage(), e);
+        }
+    }
+
+    private void serverSetDBCFloat(EntityPlayerMP player, String rewardValue, boolean setValue) {
+        try {
+            if (rewardValue == null || rewardValue.isEmpty()) return;
+            String[] parts = rewardValue.split(",");
+            if (parts.length < 2) return;
+            String key = parts[0];
+            float value = Float.parseFloat(parts[1]);
+            if (setValue) {
+                JinRyuu.JRMCore.JRMCoreH.setFloat(value, player, key);
+            } else {
+                float current = JinRyuu.JRMCore.JRMCoreH.getFloat(player, key);
+                JinRyuu.JRMCore.JRMCoreH.setFloat(current + value, player, key);
+            }
+        } catch (Exception e) {
+            LOGGER.error("[服务器] DBC浮点数操作失败: {}", e.getMessage(), e);
+        }
+    }
+
+    private void serverSetDBCByte(EntityPlayerMP player, String rewardValue, boolean setValue) {
+        try {
+            if (rewardValue == null || rewardValue.isEmpty()) return;
+            String[] parts = rewardValue.split(",");
+            if (parts.length < 2) return;
+            String key = parts[0];
+            byte value = Byte.parseByte(parts[1]);
+            if (setValue) {
+                JinRyuu.JRMCore.JRMCoreH.setByte(value, player, key);
+            } else {
+                byte current = JinRyuu.JRMCore.JRMCoreH.getByte(player, key);
+                JinRyuu.JRMCore.JRMCoreH.setByte((byte)(current + value), player, key);
+            }
+        } catch (Exception e) {
+            LOGGER.error("[服务器] DBC字节操作失败: {}", e.getMessage(), e);
+        }
+    }
+
+    private void serverDoFullRecovery(EntityPlayerMP player) {
+        try {
+            JinRyuu.JRMCore.JRMCoreH.setInt(100, player, "jrmcBdy");
+            JinRyuu.JRMCore.JRMCoreH.setByte(0, player, "jrmcState");
+            JinRyuu.JRMCore.JRMCoreH.setByte(0, player, "jrmcState2");
+            JinRyuu.JRMCore.JRMCoreH.setByte(0, player, "jrmcRelease");
+            JinRyuu.JRMCore.JRMCoreH.setInt(1000, player, "jrmcStamina");
+            net.minecraft.nbt.NBTTagCompound nbt = JinRyuu.JRMCore.JRMCoreH.nbt(player, "pres");
+            nbt.setInteger("jrmcHar4va", 0);
+            String StE = nbt.getString("jrmcStatusEff");
+            StE = JinRyuu.JRMCore.JRMCoreH.StusEfcts(19, StE, nbt, false);
+            JinRyuu.JRMCore.JRMCoreH.StusEfcts(13, StE, nbt, false);
+        } catch (Exception e) {
+            LOGGER.error("[服务器] 恢复失败: {}", e.getMessage(), e);
         }
     }
 

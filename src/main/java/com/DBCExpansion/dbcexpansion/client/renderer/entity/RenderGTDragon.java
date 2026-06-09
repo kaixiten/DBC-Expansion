@@ -3,7 +3,6 @@ package com.DBCExpansion.dbcexpansion.client.renderer.entity;
 import com.DBCExpansion.dbcexpansion.entity.EntityGTDragon;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import cpw.mods.fml.common.eventhandler.Event;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.renderer.Tessellator;
@@ -25,8 +24,8 @@ public class RenderGTDragon extends RendererLivingEntity {
         this.shadowSize = par2;
     }
 
-    public void doRender(Entity entity, double d0, double d1, double d2, float f, float f1) {
-        doRender((EntityLivingBase)entity, d0, d1, d2, f, f1);
+    public void doRender(Entity p_76986_1_, double p_76986_2_, double p_76986_4_, double p_76986_6_, float p_76986_8_, float p_76986_9_) {
+        super.doRender(p_76986_1_, p_76986_2_, p_76986_4_, p_76986_6_, p_76986_8_, p_76986_9_);
     }
 
     protected ResourceLocation getEntityTexture(Entity entity) {
@@ -36,12 +35,12 @@ public class RenderGTDragon extends RendererLivingEntity {
     }
 
     protected void passSpecialRender(EntityLivingBase par1EntityLivingBase, double par2, double par4, double par6) {
-        if (MinecraftForge.EVENT_BUS.post((Event)new RenderLivingEvent.Specials.Pre(par1EntityLivingBase, this, par2, par4, par6)))
+        if (MinecraftForge.EVENT_BUS.post(new RenderLivingEvent.Specials.Pre(par1EntityLivingBase, this, par2, par4, par6)))
             return;
         if (this.renderNameTags) {
             float f = 1.6F;
             float f1 = 0.016666668F * f;
-            double d3 = par1EntityLivingBase.getDistanceSqToEntity((Entity)this.renderManager.livingPlayer);
+            double d3 = par1EntityLivingBase.getDistanceSqToEntity(this.renderManager.livingPlayer);
             float f2 = par1EntityLivingBase.isSneaking() ? NAME_TAG_RANGE_SNEAK : NAME_TAG_RANGE;
             if (d3 < (f2 * f2)) {
                 String s = par1EntityLivingBase.getCommandSenderName();
@@ -81,6 +80,6 @@ public class RenderGTDragon extends RendererLivingEntity {
                 }
             }
         }
-        MinecraftForge.EVENT_BUS.post((Event)new RenderLivingEvent.Specials.Post(par1EntityLivingBase, this, par2, par4, par6));
+        MinecraftForge.EVENT_BUS.post(new RenderLivingEvent.Specials.Post(par1EntityLivingBase, this, par2, par4, par6));
     }
 }

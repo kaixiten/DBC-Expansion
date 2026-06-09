@@ -19,10 +19,6 @@ public class DragonblockDaimaItem extends Item {
         this.maxStackSize = 3;
     }
 
-    public String getTextureFile() {
-        return "jinryuudragonbc:dragonitems1.png";
-    }
-
     public void registerIcons(IIconRegister iconRegister) {
         this.itemIcon = iconRegister.registerIcon("dbcexpansion:DaimaDragonBlock");
     }

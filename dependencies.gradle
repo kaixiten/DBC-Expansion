@@ -36,8 +36,8 @@
 dependencies {
     //runtimeOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.7.69-GTNH:dev")
     devOnlyNonPublishable(rfg.deobf(project.files("lib/geckolib-unofficial-1.7.10-1.0.4.jar")))
-    devOnlyNonPublishable(rfg.deobf(project.files("lib/CustomNPC-Plus-1.10.3.jar")))
-    devOnlyNonPublishable(rfg.deobf(project.files("lib/npcdbc-1.1.2.jar")))
+    devOnlyNonPublishable(rfg.deobf(project.files("lib/CustomNPC-Plus-1.11.1-deobf.jar")))
+    devOnlyNonPublishable(rfg.deobf(project.files("lib/npcdbc-1.2.1-deobf.jar")))
     devOnlyNonPublishable(rfg.deobf(project.files("lib/+unimixins-all-1.7.10-0.2.1.jar")))
     devOnlyNonPublishable(rfg.deobf(project.files("lib/DragonBlockC-v1.4.85.jar")))
     devOnlyNonPublishable(rfg.deobf(project.files("lib/JRMCore-v1.3.51.jar")))

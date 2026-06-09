@@ -87,7 +87,7 @@ public class MixinEntityPorunga extends EntityCreature {
                     porunga.setDead();
 
                     // 打开GUI
-                    if (Config.enableNEWGUI) {
+                    if (Config.enableNewGui) {
                         par1EntityPlayer.openGui(DBCExpansion.instance, GuiHandler.GUI_PORUNGA,
                             par1EntityPlayer.worldObj,
                             (int)Porunga2.posX,
@@ -109,7 +109,7 @@ public class MixinEntityPorunga extends EntityCreature {
         }
         // 客户端处理
         else {
-            if (Config.enableNEWGUI) {
+            if (Config.enableNewGui) {
                 NBTTagCompound nbt = par1EntityPlayer.getEntityData();
                 nbt.setInteger("NMKWish", 3);
                 par1EntityPlayer.openGui(DBCExpansion.instance, GuiHandler.GUI_PORUNGA,

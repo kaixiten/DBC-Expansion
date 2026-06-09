@@ -28,7 +28,6 @@ import software.bernie.geckolib3.core.manager.AnimationFactory;
 
 public class BraveSworditem extends ItemSword implements IAnimatable {
     public AnimationFactory factory = new AnimationFactory(this);
-    private final String controllerName = "swordController";
 
     public static final Item.ToolMaterial BRAVE_MATERIAL = EnumHelper.addToolMaterial(
         "BRAVE",
@@ -39,11 +38,6 @@ public class BraveSworditem extends ItemSword implements IAnimatable {
         30
     );
 
-    private <P extends ItemSword & IAnimatable> PlayState predicate(AnimationEvent<P> event) {
-        event.getController().setAnimation(new AnimationBuilder().addAnimation("idle", true));
-        return PlayState.CONTINUE;
-    }
-
     public BraveSworditem() {
         super(BRAVE_MATERIAL);
         this.setCreativeTab(DBCExpansion.dbcexpansionItemGroup);
@@ -51,141 +45,122 @@ public class BraveSworditem extends ItemSword implements IAnimatable {
         this.setTextureName("dbcexpansion:brave_sword");
     }
 
-    public static void checkAndRemoveEffect(EntityPlayer player) {
-        ItemStack heldItem = player.getHeldItem();
+    @Override
+    public void onUpdate(ItemStack stack, World world, net.minecraft.entity.Entity entity, int slot, boolean isSelected) {
+        if (world.isRemote) return;
+        if (!(entity instanceof EntityPlayer player)) return;
 
-        // 如果没拿着剑但有效果，就移除效果
-        if (!(heldItem != null && heldItem.getItem() instanceof BraveSworditem) &&
-            DBCEffectController.getInstance().hasEffect(player, DBCExpansioneffect.Hopesword)) {
+        if (!stack.hasTagCompound()) {
+            stack.setTagCompound(new NBTTagCompound());
+        }
+        NBTTagCompound tag = stack.getTagCompound();
+        boolean swordActive = tag.getBoolean("kisword_active");
 
-            // 移除效果
-            if (DBCEffectController.getInstance().hasEffect(player, DBCExpansioneffect.Hopesword)) {
-                AddonEffect effect = DBCEffectController.getInstance().get(DBCExpansioneffect.Hopesword);
-                if (effect instanceof Hopesword) {
-                    ((Hopesword) effect).forceEnd(player);
+        boolean hasEffect = DBCEffectController.getInstance().hasEffect(player, DBCExpansioneffect.Hopesword);
+
+        if (isSelected) {
+            // 手持时同步效果
+            if (swordActive != hasEffect) {
+                if (swordActive) {
+                    DBCEffectController.getInstance().applyEffect(player, DBCExpansioneffect.Hopesword);
+                } else if (hasEffect) {
+                    AddonEffect effect = DBCEffectController.getInstance().get(DBCExpansioneffect.Hopesword);
+                    if (effect instanceof Hopesword) ((Hopesword) effect).forceEnd(player);
+                    DBCEffectController.getInstance().removeEffect(player, DBCExpansioneffect.Hopesword);
                 }
-                DBCEffectController.getInstance().removeEffect(player, DBCExpansioneffect.Hopesword);
             }
-
-            // 关闭玩家背包中所有 BraveSworditem 的动画状态
-            for (int i = 0; i < player.inventory.getSizeInventory(); i++) {
-                ItemStack stack = player.inventory.getStackInSlot(i);
-                if (stack != null && stack.getItem() instanceof BraveSworditem) {
-                    if (!stack.hasTagCompound()) {
-                        stack.setTagCompound(new NBTTagCompound());
-                    }
-                    NBTTagCompound tag = stack.getTagCompound();
-                    // 关闭动画状态
-                    if (tag.getBoolean("kisword_active")) {
-                        tag.setBoolean("kisword_active", false);
-                    }
-                }
+        } else {
+            // 非手持但 NBT 还是激活状态 → 强制关闭（解决动画不关闭）
+            if (swordActive && hasEffect) {
+                AddonEffect effect = DBCEffectController.getInstance().get(DBCExpansioneffect.Hopesword);
+                if (effect instanceof Hopesword) ((Hopesword) effect).forceEnd(player);
+                DBCEffectController.getInstance().removeEffect(player, DBCExpansioneffect.Hopesword);
+                tag.setBoolean("kisword_active", false);
             }
         }
     }
-    @Override
+
+    public static void checkAndRemoveEffect(EntityPlayer player) {
+        ItemStack heldItem = player.getHeldItem();
+        boolean holdingActive = (heldItem != null
+                && heldItem.getItem() instanceof BraveSworditem
+                && heldItem.hasTagCompound()
+                && heldItem.getTagCompound().getBoolean("kisword_active"));
+
+        if (!holdingActive && DBCEffectController.getInstance().hasEffect(player, DBCExpansioneffect.Hopesword)) {
+            AddonEffect effect = DBCEffectController.getInstance().get(DBCExpansioneffect.Hopesword);
+            if (effect instanceof Hopesword) ((Hopesword) effect).forceEnd(player);
+            DBCEffectController.getInstance().removeEffect(player, DBCExpansioneffect.Hopesword);
+        }
+    }
+
     public void registerControllers(AnimationData data) {
         data.addAnimationController(new AnimationController<>(this, "controller", 0, event -> {
-            ItemStack stack = (ItemStack) event.getExtraDataOfType(ItemStack.class).get(0);
+            ItemStack stack = null;
+            if (event.getExtraDataOfType(ItemStack.class) != null && !event.getExtraDataOfType(ItemStack.class).isEmpty()) {
+                stack = event.getExtraDataOfType(ItemStack.class).get(0);
+            }
+            if (stack == null || !stack.hasTagCompound()) {
+                return PlayState.STOP;
+            }
             NBTTagCompound tag = stack.getTagCompound();
-            boolean active = tag != null && tag.getBoolean("kisword_active");
 
+            if (tag.getBoolean("displayForced")) {
+                event.getController().setAnimation(new AnimationBuilder().loop("idle"));
+                return PlayState.CONTINUE;
+            }
+
+            boolean active = tag.getBoolean("kisword_active");
             if (active) {
-                // 播放循环动画
-                event.getController().setAnimation(
-                    new AnimationBuilder().loop("kisword")
-                );
+                event.getController().setAnimation(new AnimationBuilder().loop("kisword"));
                 return PlayState.CONTINUE;
             } else {
-                // 停止动画
                 event.getController().clearAnimationCache();
                 return PlayState.STOP;
             }
         }));
     }
 
+    private <ENTITY extends IAnimatable> void soundListener(SoundKeyframeEvent<ENTITY> event) {}
 
-    private <ENTITY extends IAnimatable> void soundListener(SoundKeyframeEvent<ENTITY> event) {
-    }
-
-    @Override
-    public AnimationFactory getFactory() {
-        return this.factory;
-    }
+    @Override public AnimationFactory getFactory() { return this.factory; }
 
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
-        if (world.isRemote) {
-            return stack;
-        }
-
-        // 确保有NBT数据
-        if (!stack.hasTagCompound()) {
-            stack.setTagCompound(new NBTTagCompound());
-        }
-
+        if (world.isRemote) return stack;
+        if (!stack.hasTagCompound()) stack.setTagCompound(new NBTTagCompound());
         NBTTagCompound tag = stack.getTagCompound();
         boolean active = tag.getBoolean("kisword_active");
 
         if (active) {
-            // 关闭效果 - 先强制结束效果，再移除
             if (DBCEffectController.getInstance().hasEffect(player, DBCExpansioneffect.Hopesword)) {
-                // 获取效果实例并调用 forceEnd
                 AddonEffect effect = DBCEffectController.getInstance().get(DBCExpansioneffect.Hopesword);
-                if (effect instanceof Hopesword) {
-                    ((Hopesword) effect).forceEnd(player);
-                }
+                if (effect instanceof Hopesword) ((Hopesword) effect).forceEnd(player);
             }
             DBCEffectController.getInstance().removeEffect(player, DBCExpansioneffect.Hopesword);
             tag.setBoolean("kisword_active", false);
-
         } else {
-            // 检测玩家能量是否达到配置的阈值
             int playerEnergy = JRMCoreH.getInt(player, "jrmcEnrgy");
-            int requiredEnergy = Config.HOPESWORD_ENERGY_REQUIRED;
-
+            float requiredEnergy = Config.gravityCalculationRatio;
             if (playerEnergy >= requiredEnergy) {
                 DBCEffectController.getInstance().applyEffect(player, DBCExpansioneffect.Hopesword);
                 tag.setBoolean("kisword_active", true);
             } else {
                 player.addChatMessage(new ChatComponentText(
-                    StatCollector.translateToLocalFormatted("item.hopesword.insufficient_energy",
-                        playerEnergy, requiredEnergy)
+                    StatCollector.translateToLocalFormatted("item.hopesword.insufficient_energy", playerEnergy, requiredEnergy)
                 ));
             }
         }
-
         return stack;
     }
 
-
-    @Override
-    public int getMaxItemUseDuration(ItemStack stack) {
-        return 72000;
-    }
-
-    @Override
-    public EnumAction getItemUseAction(ItemStack stack) {
-        return EnumAction.block;
-    }
-
-
-    @Override
-    public void addInformation(ItemStack stack, EntityPlayer player, java.util.List list, boolean advanced) {
+    @Override public int getMaxItemUseDuration(ItemStack stack) { return 72000; }
+    @Override public EnumAction getItemUseAction(ItemStack stack) { return EnumAction.block; }
+    @Override public void addInformation(ItemStack stack, EntityPlayer player, java.util.List list, boolean advanced) {
         list.add(StatCollector.translateToLocal("item.hopesword.desc1"));
         list.add(StatCollector.translateToLocal("item.hopesword.desc2"));
     }
-
-    @Override
-    public float func_150931_i() {
-        return 1000.0F;
-    }
-
-    public float getDamageVsEntity() {
-        return 1000.0F;
-    }
-
-    public net.minecraft.item.Item.ToolMaterial getToolMaterial() {
-        return ToolMaterial.EMERALD;
-    }
+    @Override public float func_150931_i() { return 1000.0F; }
+    public float getDamageVsEntity() { return 1000.0F; }
+    public net.minecraft.item.Item.ToolMaterial getToolMaterial() { return ToolMaterial.EMERALD; }
 }

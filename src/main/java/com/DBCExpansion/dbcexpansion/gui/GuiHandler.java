@@ -17,17 +17,12 @@ public class GuiHandler implements IGuiHandler {
 
     @Override
     public Object getClientGuiElement(int ID, EntityPlayer player, World world, int x, int y, int z) {
-        switch (ID) {
-            case GUI_DAIMA_PORUNGA:
-                return new UnifiedGuiReward(UnifiedGuiReward.DragonType.DAIMA_PORUNGA);
-            case GUI_SHENRON:
-                return new UnifiedGuiReward(UnifiedGuiReward.DragonType.SHENRON);
-            case GUI_BLACK_STAR_SHENRON:
-                return new UnifiedGuiReward(UnifiedGuiReward.DragonType.BLACK_STAR_SHENRON);
-            case GUI_PORUNGA:
-                return new UnifiedGuiReward(UnifiedGuiReward.DragonType.PORUNGA);
-            default:
-                return null;
-        }
+        return switch (ID) {
+            case GUI_DAIMA_PORUNGA -> new UnifiedGuiReward(UnifiedGuiReward.DragonType.DAIMA_PORUNGA);
+            case GUI_SHENRON -> new UnifiedGuiReward(UnifiedGuiReward.DragonType.SHENRON);
+            case GUI_BLACK_STAR_SHENRON -> new UnifiedGuiReward(UnifiedGuiReward.DragonType.BLACK_STAR_SHENRON);
+            case GUI_PORUNGA -> new UnifiedGuiReward(UnifiedGuiReward.DragonType.PORUNGA);
+            default -> null;
+        };
     }
 }

@@ -7,9 +7,10 @@ import com.DBCExpansion.dbcexpansion.Handler.SwordStateHandler;
 import com.DBCExpansion.dbcexpansion.gui.GuiHandler;
 import com.DBCExpansion.dbcexpansion.network.ConfigDataPacket;
 import com.DBCExpansion.dbcexpansion.network.ConfigRequestPacket;
-import com.DBCExpansion.dbcexpansion.network.GuiClosePacket;
 import com.DBCExpansion.dbcexpansion.network.JRMCorePacket;
 import com.DBCExpansion.dbcexpansion.network.JRMCorePacketHandler;
+import com.DBCExpansion.dbcexpansion.network.RewardExecutionPacket;
+import com.DBCExpansion.dbcexpansion.network.RewardExecutionResultPacket;
 import com.DBCExpansion.dbcexpansion.registry.blockRegistry;
 import com.DBCExpansion.dbcexpansion.registry.entitiesRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -73,11 +74,12 @@ public class DBCExpansion {
         entitiesRegistry.common();
         network = NetworkRegistry.INSTANCE.newSimpleChannel("DBCEXChannel");
 
-        // 修复网络包注册 - 现在包含GuiClosePacket
+        // 注册网络数据包
         network.registerMessage(JRMCorePacketHandler.class, JRMCorePacket.class, 0, Side.SERVER);
         network.registerMessage(ConfigRequestPacket.Handler.class, ConfigRequestPacket.class, 1, Side.SERVER);
         network.registerMessage(ConfigDataPacket.Handler.class, ConfigDataPacket.class, 2, Side.CLIENT);
-        network.registerMessage(GuiClosePacket.Handler.class, GuiClosePacket.class, 3, Side.SERVER); // 新增GUI关闭包
+        network.registerMessage(RewardExecutionPacket.Handler.class, RewardExecutionPacket.class, 3, Side.SERVER);
+        network.registerMessage(RewardExecutionResultPacket.Handler.class, RewardExecutionResultPacket.class, 4, Side.CLIENT);
         NetworkRegistry.INSTANCE.registerGuiHandler(this, new GuiHandler());
 
         // 初始化统一奖励管理器
